@@ -74,7 +74,8 @@ class BrokerAgent(mesa.Agent):
             else:
                 t.pool = nodes
         targets = [nd for nd in t.pool if seen.get(nd.unique_id) != nd.version]
-        if self.cfp_k and not targets and waited % 10 == 0:   # sampled pool exhausted: resample
+        # sampled pool exhausted: resample (not needed when the pool is already every node)
+        if self.cfp_k and self.cfp_k < len(nodes) and not targets and waited % 10 == 0:
             t.pool = self.model.rng.sample(nodes, self.cfp_k)
             t.seen = seen = {}
             targets = t.pool
