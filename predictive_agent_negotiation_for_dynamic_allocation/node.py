@@ -16,6 +16,7 @@ class NodeAgent(mesa.Agent):
         self.pending_cpu = self.pending_mem = 0.0  # reservations since last scrape
         self.util_samples = []
         self.version = 0                     # bumped whenever capacity is freed
+        self.last_est = None                 # utilisation it estimated in its last bid (live view)
 
     def bump(self):
         self.version += 1
@@ -46,11 +47,13 @@ class NodeAgent(mesa.Agent):
     # --- Bid: Contract Net participant answering a call for proposals
     def propose(self, t, waited):
         if not self.fits(t):
+            self.last_est = None
             return None                                   # refuse: no guaranteed capacity
         n_cpu, n_mem = self.model.reserve_amount(t)       # request, or predicted use
         est_cpu = (self.obs_cpu + self.pending_cpu + n_cpu) / self.cpu
         est_mem = (self.obs_mem + self.pending_mem + n_mem) / self.mem
         limit = 1.0 if waited >= self.model.aging else self.thresh   # aging = anti-starvation
+        self.last_est = max(est_cpu, est_mem)
         if max(est_cpu, est_mem) > limit:
             return None                                   # refuse: node would be hot
         return 0.6 * max(est_cpu, est_mem) + 0.4 * (est_cpu + est_mem) / 2   # lower = better
@@ -72,12 +75,16 @@ class NodeAgent(mesa.Agent):
             self.model.evictions += 1
             self.model.on_observed(victim)
             self.model.queue.append(victim)
+            if self.model.trace is not None:
+                self.model.trace.append((now, "evict", victim, self))
         for t in list(self.tasks):
             t.done += rate
             if t.done >= t.work:
                 t.finish = now
                 self.unbind(t)
                 self.model.completed.append(t)
+                if self.model.trace is not None:
+                    self.model.trace.append((now, "finish", t, self))
                 self.model.on_observed(t)
         if now % self.SCRAPE == 0:
             cpu = sum(t.use_cpu for t in self.tasks)

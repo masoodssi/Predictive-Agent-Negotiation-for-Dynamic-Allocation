@@ -14,10 +14,15 @@ import mesa
 def cnp_round(model, t, nodes, waited, seen):
     """One Contract Net round over `nodes`. Returns (winner, messages)."""
     msgs, best, bid = 0, None, math.inf
+    tr = model.trace
+    if tr is not None:
+        tr.append((model.now, "announce", t, len(nodes)))
     for nd in nodes:
         msgs += 2                                   # CFP + propose/refuse
         b = nd.propose(t, waited)
         seen[nd.unique_id] = nd.version
+        if tr is not None:
+            tr.append((model.now, "bid" if b is not None else "refuse", t, nd, nd.last_est))
         if b is not None and b < bid:
             best, bid = nd, b
     if best is not None:
@@ -97,6 +102,8 @@ class BrokerAgent(mesa.Agent):
                 still.append(t)
             else:
                 nd.bind(t, self.model.now)
+            if self.model.trace is not None:
+                self.model.trace.append((self.model.now, "award" if nd else "wait", t, nd))
         self.model.queue = still
 
 

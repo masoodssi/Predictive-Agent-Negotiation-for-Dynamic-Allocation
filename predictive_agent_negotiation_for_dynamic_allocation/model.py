@@ -7,6 +7,7 @@ Extensions (both only with policy="agent")
   predictor=True   Predictor Agent supplies predicted usage for bids
   zone_size=k      Top Broker + Zone Brokers of k nodes each
 Real jobs
+  node_type=(cores, GB)      every server the same size (default: mixed 4/8/16 cores)
   files=[(path, size), ...]  submit one job per file instead of random tasks;
                              arrival="all" submits them all at t=0, "rate" at the load-rho rate
 """
@@ -26,13 +27,14 @@ class ClusterModel(mesa.Model):
     def __init__(self, policy, n_nodes=20, load=0.75, noise=0.4, seed=1,
                  horizon=3600, warmup=300, aging=15, cfp_k=None, thresh=0.90,
                  predictor=False, pred_q=0.9, zone_size=None, zones_try=2,
-                 files=None, arrival="all"):
+                 files=None, arrival="all", node_type=None):
         super().__init__(seed=seed)
         self.rng = random.Random(seed)
         self.now, self.horizon, self.warmup, self.aging = 0, horizon, warmup, aging
         self.noise = noise
         self.version_events = 0
-        types = [NODE_TYPES[i % 3] for i in range(n_nodes)]
+        # mixed sizes (4/8/16 cores) by default; node_type=(cores, GB) makes every server identical
+        types = [node_type or NODE_TYPES[i % 3] for i in range(n_nodes)]
         self.nodes = [NodeAgent(self, c, m, thresh) for c, m in types]
         self.predictor = PredictorAgent(self, q=pred_q) if predictor else None
         if zone_size:
@@ -46,6 +48,7 @@ class ClusterModel(mesa.Model):
         self.files = list(files) if files is not None else None   # not yet submitted
         self.arrival = arrival
         self.path_of = {}                                         # tid -> file path
+        self.trace = None       # set to [] to record negotiation events for the live view
 
     # --- hooks used by the agents
     def reserve_amount(self, t):
