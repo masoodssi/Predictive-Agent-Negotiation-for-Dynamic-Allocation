@@ -1,6 +1,6 @@
 """Web GUI for testing the simulator.
 
-Run:  .venv/bin/streamlit run app.py      (opens http://localhost:8501)
+Run:  .venv/bin/streamlit run streamlit_app.py      (opens http://localhost:8501)
 
 Tabs
   Single run         - one simulation with live charts (queue, utilisation, completions)

@@ -10,6 +10,34 @@ Container-Based Cloud Environments*. It is a Mesa agent-based simulation of PADA
 3. **Zone Brokers** (control plane): a Top Broker forwards each task to a few Zone Brokers,
    each running Contract Net over only its own nodes, which cuts messages.
 
+## Live app: Scheduler Advisor (multi-agent, LLM-powered)
+
+You describe a cluster in plain English, and a team of LLM agents runs experiments on the simulator:
+
+```
+User question
+   │
+   ▼
+Planner Agent (claude-sonnet-5-5, tool use) ──calls──► run_experiment tool (Mesa simulator, synthetic workload)
+   │   up to 3 tool calls: main comparison + sensitivity checks          │
+   │◄──────────────────────── results (mean ± 95% CI) ───────────────────┘
+   ▼
+Analyst Agent (claude-sonnet-5-5) ── recommendation JSON ──► Critic Agent (claude-haiku)
+   ▲                                                           │ checks every cited number
+   └──────────── "revise" + issues (one revision round) ◄──────┘
+   ▼
+Final recommendation + Critic verdict (every agent step is streamed to the UI)
+```
+
+- `api/index.py`: FastAPI entry point for Vercel (`/` UI, `POST /api/run` streams NDJSON agent steps)
+- `webapp/agents.py`: Planner / Simulator tool / Analyst / Critic orchestration
+- `webapp/llm.py`: OpenAI-compatible client for SSI's LiteLLM gateway (stdlib only)
+
+**Environment variables** (set them in Vercel and never commit them): `LITELLM_API_KEY` (required),
+`LITELLM_BASE_URL` (default `https://apissidevbuddy-qa.ssidecisions.com/litellm/v1`).
+
+Run locally: `LITELLM_API_KEY=... .venv/bin/uvicorn api.index:app --port 8000`
+
 ## Setup and run
 
 ```bash
@@ -26,7 +54,7 @@ Results go to `results/<exp>.json` and `results/REPORT.md`.
 
 ```bash
 uv pip install --python .venv/bin/python streamlit
-.venv/bin/streamlit run app.py                 # opens http://localhost:8501
+.venv/bin/streamlit run streamlit_app.py                 # opens http://localhost:8501
 ```
 
 Tabs: **Single run** (one simulation with live charts), **Compare policies** (several
