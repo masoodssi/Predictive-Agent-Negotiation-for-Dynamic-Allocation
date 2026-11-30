@@ -6,6 +6,9 @@ Policies
 Extensions (both only with policy="agent")
   predictor=True   Predictor Agent supplies predicted usage for bids
   zone_size=k      Top Broker + Zone Brokers of k nodes each
+Real jobs
+  files=[(path, size), ...]  submit one job per file instead of random tasks;
+                             arrival="all" submits them all at t=0, "rate" at the load-rho rate
 """
 import math
 import random
@@ -22,7 +25,8 @@ from .workload import NODE_TYPES, Task, mean_cpu_seconds
 class ClusterModel(mesa.Model):
     def __init__(self, policy, n_nodes=20, load=0.75, noise=0.4, seed=1,
                  horizon=3600, warmup=300, aging=15, cfp_k=None, thresh=0.90,
-                 predictor=False, pred_q=0.9, zone_size=None, zones_try=2):
+                 predictor=False, pred_q=0.9, zone_size=None, zones_try=2,
+                 files=None, arrival="all"):
         super().__init__(seed=seed)
         self.rng = random.Random(seed)
         self.now, self.horizon, self.warmup, self.aging = 0, horizon, warmup, aging
@@ -39,6 +43,9 @@ class ClusterModel(mesa.Model):
         self.evictions = 0
         # arrival rate so that requested CPU-seconds = load x cluster cores
         self.lam = load * sum(n.cpu for n in self.nodes) / mean_cpu_seconds()
+        self.files = list(files) if files is not None else None   # not yet submitted
+        self.arrival = arrival
+        self.path_of = {}                                         # tid -> file path
 
     # --- hooks used by the agents
     def reserve_amount(self, t):
@@ -61,8 +68,23 @@ class ClusterModel(mesa.Model):
                 return k
             k += 1
 
+    def submit_files(self):
+        n = len(self.files) if self.arrival == "all" else self.poisson(self.lam)
+        for path, size in self.files[:n]:
+            t = Task.from_file(len(self.all_tasks), self.rng, self.now, self.noise, path, size)
+            self.path_of[t.tid] = path
+            self.all_tasks.append(t)
+            self.queue.append(t)
+        del self.files[:n]
+
+    def busy(self):
+        """True while any job is still waiting to be submitted, queued or running."""
+        return bool(self.files) or bool(self.queue) or any(n.tasks for n in self.nodes)
+
     def step(self):
-        if self.now < self.horizon:
+        if self.files is not None:
+            self.submit_files()
+        elif self.now < self.horizon:
             for _ in range(self.poisson(self.lam)):
                 t = Task(len(self.all_tasks), self.rng, self.now, self.noise)
                 self.all_tasks.append(t)

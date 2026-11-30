@@ -29,6 +29,7 @@ class NodeAgent(mesa.Agent):
     def bind(self, t, now):
         t.start = now if t.start is None else t.start
         self.tasks.append(t)
+        t.node = self.model.nodes.index(self)
         self.req_cpu += t.req_cpu
         self.req_mem += t.req_mem
         r_cpu, r_mem = self.model.reserve_amount(t)
@@ -38,6 +39,7 @@ class NodeAgent(mesa.Agent):
     def unbind(self, t):
         self.bump()
         self.tasks.remove(t)
+        t.node = None if t.finish is None else t.node
         self.req_cpu -= t.req_cpu
         self.req_mem -= t.req_mem
 
