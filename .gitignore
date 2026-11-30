@@ -8,3 +8,6 @@ Agent-A-Thon 2026 Kickoff.pdf
 .env
 .env.*
 .vercel
+*.pdf
+*.ppt
+*.pptx
