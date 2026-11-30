@@ -1,0 +1,7 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+.backup_before_PADA/
+Agent-A-Thon 2026 Kickoff.pdf
